@@ -36,7 +36,7 @@ Required environment:
 ```bash
 export DOTNET_ROOT=/path/to/dotnet-10.0.302
 export OMEGA_NUGET_FEED=/path/to/offline-native-aot-nupkgs
-./plugins/OmegaFet76/distribution/linux/build-linux-x64.sh
+bash plugins/OmegaFet76/distribution/linux/build-linux-x64.sh
 ```
 
 The offline feed must contain the matching 10.0.10 Native AOT/compiler/runtime packages. The build also requires `clang`, X11 development headers/libraries, and either an active X11 display or `xvfb-run` for GUI validation.
@@ -44,7 +44,7 @@ The offline feed must contain the matching 10.0.10 Native AOT/compiler/runtime p
 ## Install locally for REAPER
 
 ```bash
-./plugins/OmegaFet76/distribution/linux/install-local.sh
+bash plugins/OmegaFet76/distribution/linux/install-local.sh
 ```
 
 This installs:
