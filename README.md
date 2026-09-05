@@ -8,6 +8,6 @@ The project uses .NET 10 Native AOT for DSP and a narrow native CLAP adapter for
 
 | Plug-in | Format | DSP | GUI | Status |
 | --- | --- | --- | --- | --- |
-| Omega FET-76 | CLAP 1.2.7 | .NET 10 Native AOT | X11/XEmbed | Functional Linux prototype |
+| Omega FET-76 | CLAP 1.2.7 | .NET 10 Native AOT | X11/XEmbed | Validated in REAPER 7.79 |
 
-See `plugins/OmegaFet76/README.md` for controls, building, local installation, and validation.
+See `plugins/OmegaFet76/README.md` for controls, building, local installation, and validation evidence.
