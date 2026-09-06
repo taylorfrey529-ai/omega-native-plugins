@@ -29,6 +29,7 @@ struct omega_gui {
     XFontStruct *small, *bold, *title;
     unsigned long bg, shell, surface, surface2, text, muted, faint;
     unsigned long accent, accent2, cream, meter_ink, red, green, border, shadow, highlight;
+    unsigned long metal0, metal1, metal2, metal3, metal4, chrome, engrave, brass, glass, lamp;
     pthread_t thread;
     bool started, mapped;
     _Atomic bool stop, visible;
@@ -71,6 +72,37 @@ static void centered(omega_gui_t *g, int x, int y, const char *s, unsigned long 
     text(g,x-tw_kind(g,s,strong,false)/2,y,s,c,strong);
 }
 
+static void engraved(omega_gui_t *g, int x, int y, const char *s, bool strong) {
+    text(g,x+1,y+1,s,g->highlight,strong);
+    text(g,x,y,s,g->engrave,strong);
+}
+
+static void centered_engraved(omega_gui_t *g, int x, int y, const char *s, bool strong) {
+    int w=tw_kind(g,s,strong,false);
+    engraved(g,x-w/2,y,s,strong);
+}
+
+static void brushed_face(omega_gui_t *g) {
+    XSetForeground(g->dpy,g->gc,g->metal2);
+    XFillRectangle(g->dpy,g->win,g->gc,0,0,GUI_W,GUI_H);
+    for (int y=0;y<(int)GUI_H;y++) {
+        unsigned long c=0;
+        if ((y%19)==0) c=g->metal4;
+        else if ((y%11)==0) c=g->metal1;
+        else if ((y%7)==0) c=g->metal3;
+        else if ((y%5)==0) c=g->metal1;
+        if (c) {
+            XSetForeground(g->dpy,g->gc,c);
+            XDrawLine(g->dpy,g->win,g->gc,0,y,(int)GUI_W,y);
+        }
+    }
+    XSetForeground(g->dpy,g->gc,g->highlight);
+    XDrawLine(g->dpy,g->win,g->gc,0,78,(int)GUI_W,78);
+    XSetForeground(g->dpy,g->gc,g->metal0);
+    XDrawLine(g->dpy,g->win,g->gc,0,80,(int)GUI_W,80);
+    XDrawLine(g->dpy,g->win,g->gc,0,399,(int)GUI_W,399);
+}
+
 static void fill_round(omega_gui_t *g, int x, int y, int w, int h, int r, unsigned long c) {
     if (w<=0 || h<=0) return;
     if (r<1) {
@@ -111,22 +143,29 @@ static void stroke_round(omega_gui_t *g, int x, int y, int w, int h, int r, unsi
 
 static void screw(omega_gui_t *g, int x, int y) {
     XSetForeground(g->dpy,g->gc,g->shadow);
-    XFillArc(g->dpy,g->win,g->gc,x-6,y-5,12,12,0,360*64);
-    XSetForeground(g->dpy,g->gc,g->border);
-    XFillArc(g->dpy,g->win,g->gc,x-5,y-6,10,10,0,360*64);
-    XSetForeground(g->dpy,g->gc,g->highlight);
-    XDrawArc(g->dpy,g->win,g->gc,x-4,y-5,8,8,35*64,140*64);
-    XSetForeground(g->dpy,g->gc,g->faint);
-    XDrawLine(g->dpy,g->win,g->gc,x-3,y-1,x+3,y-1);
+    XFillArc(g->dpy,g->win,g->gc,x-7,y-5,14,14,0,360*64);
+    XSetForeground(g->dpy,g->gc,g->chrome);
+    XFillArc(g->dpy,g->win,g->gc,x-6,y-6,12,12,0,360*64);
+    XSetForeground(g->dpy,g->gc,g->metal4);
+    XDrawArc(g->dpy,g->win,g->gc,x-5,y-5,10,10,35*64,145*64);
+    XSetForeground(g->dpy,g->gc,g->metal0);
+    XDrawArc(g->dpy,g->win,g->gc,x-5,y-5,10,10,215*64,145*64);
+    XSetLineAttributes(g->dpy,g->gc,2,LineSolid,CapRound,JoinRound);
+    XSetForeground(g->dpy,g->gc,g->engrave);
+    XDrawLine(g->dpy,g->win,g->gc,x-3,y+2,x+3,y-2);
+    XSetLineAttributes(g->dpy,g->gc,1,LineSolid,CapButt,JoinMiter);
 }
 
 static void section(omega_gui_t *g, int x, int y, int w, int h, const char *name) {
-    fill_round(g,x+2,y+3,w,h,8,g->shadow);
-    fill_round(g,x,y,w,h,8,g->surface);
-    stroke_round(g,x,y,w,h,8,g->border);
-    XSetForeground(g->dpy,g->gc,g->surface2);
-    XFillRectangle(g->dpy,g->win,g->gc,x+1,y+1,(unsigned)(w-2),26);
-    text(g,x+14,y+19,name,g->muted,true);
+    XSetForeground(g->dpy,g->gc,g->metal0);
+    XDrawRectangle(g->dpy,g->win,g->gc,x,y,(unsigned)(w-1),(unsigned)(h-1));
+    XSetForeground(g->dpy,g->gc,g->metal4);
+    XDrawLine(g->dpy,g->win,g->gc,x+1,y+1,x+w-2,y+1);
+    XDrawLine(g->dpy,g->win,g->gc,x+1,y+1,x+1,y+h-2);
+    XSetForeground(g->dpy,g->gc,g->metal1);
+    XDrawLine(g->dpy,g->win,g->gc,x+1,y+h-2,x+w-2,y+h-2);
+    XDrawLine(g->dpy,g->win,g->gc,x+w-2,y+1,x+w-2,y+h-2);
+    centered_engraved(g,x+w/2,y+20,name,true);
 }
 
 static double norm(omega_plugin_t *p, uint32_t i) {
@@ -146,25 +185,38 @@ static void value_text(uint32_t i, double v, char *out, size_t n) {
 
 static void knob(omega_gui_t *g, const knob_t *k) {
     const int r=k->r;
-    const int shadow_y=4;
-
     XSetForeground(g->dpy,g->gc,g->shadow);
-    XFillArc(g->dpy,g->win,g->gc,k->x-r-6,k->y-r-4+shadow_y,(unsigned)(2*r+12),(unsigned)(2*r+12),0,360*64);
-    XSetForeground(g->dpy,g->gc,g->border);
-    XFillArc(g->dpy,g->win,g->gc,k->x-r-5,k->y-r-5,(unsigned)(2*r+10),(unsigned)(2*r+10),0,360*64);
-    XSetForeground(g->dpy,g->gc,g->surface2);
+    XFillArc(g->dpy,g->win,g->gc,k->x-r-8,k->y-r-4,(unsigned)(2*r+16),(unsigned)(2*r+16),0,360*64);
+    XSetForeground(g->dpy,g->gc,g->metal0);
+    XFillArc(g->dpy,g->win,g->gc,k->x-r-8,k->y-r-8,(unsigned)(2*r+16),(unsigned)(2*r+16),0,360*64);
+    XSetForeground(g->dpy,g->gc,g->chrome);
+    XFillArc(g->dpy,g->win,g->gc,k->x-r-6,k->y-r-6,(unsigned)(2*r+12),(unsigned)(2*r+12),0,360*64);
+    XSetForeground(g->dpy,g->gc,g->metal4);
+    XDrawArc(g->dpy,g->win,g->gc,k->x-r-5,k->y-r-5,(unsigned)(2*r+10),(unsigned)(2*r+10),35*64,145*64);
+    XSetForeground(g->dpy,g->gc,g->metal0);
+    XDrawArc(g->dpy,g->win,g->gc,k->x-r-5,k->y-r-5,(unsigned)(2*r+10),(unsigned)(2*r+10),215*64,145*64);
+
+    for (int i=0;i<28;i++) {
+        double a=(double)i/28.0*2.0*PI;
+        int x1=k->x+(int)(cos(a)*(r+1)), y1=k->y-(int)(sin(a)*(r+1));
+        int x2=k->x+(int)(cos(a)*(r+5)), y2=k->y-(int)(sin(a)*(r+5));
+        XSetForeground(g->dpy,g->gc,(i%2)?g->metal0:g->metal3);
+        XDrawLine(g->dpy,g->win,g->gc,x1,y1,x2,y2);
+    }
+
+    XSetForeground(g->dpy,g->gc,g->shell);
     XFillArc(g->dpy,g->win,g->gc,k->x-r,k->y-r,(unsigned)(2*r),(unsigned)(2*r),0,360*64);
-    XSetForeground(g->dpy,g->gc,g->highlight);
-    XDrawArc(g->dpy,g->win,g->gc,k->x-r+3,k->y-r+3,(unsigned)(2*r-6),(unsigned)(2*r-6),35*64,145*64);
-    XSetForeground(g->dpy,g->gc,g->faint);
-    XDrawArc(g->dpy,g->win,g->gc,k->x-r+3,k->y-r+3,(unsigned)(2*r-6),(unsigned)(2*r-6),215*64,145*64);
+    XSetForeground(g->dpy,g->gc,g->surface2);
+    XDrawArc(g->dpy,g->win,g->gc,k->x-r+2,k->y-r+2,(unsigned)(2*r-4),(unsigned)(2*r-4),30*64,150*64);
+    XSetForeground(g->dpy,g->gc,g->shadow);
+    XDrawArc(g->dpy,g->win,g->gc,k->x-r+2,k->y-r+2,(unsigned)(2*r-4),(unsigned)(2*r-4),210*64,150*64);
 
     for (int i=0;i<=10;i++) {
         double a=(225.0-(double)i*27.0)*PI/180.0;
-        int x1=k->x+(int)(cos(a)*(r+8)), y1=k->y-(int)(sin(a)*(r+8));
-        int x2=k->x+(int)(cos(a)*(r+13)), y2=k->y-(int)(sin(a)*(r+13));
+        int x1=k->x+(int)(cos(a)*(r+10)), y1=k->y-(int)(sin(a)*(r+10));
+        int x2=k->x+(int)(cos(a)*(r+16)), y2=k->y-(int)(sin(a)*(r+16));
         XSetLineAttributes(g->dpy,g->gc,(i==0||i==5||i==10)?2:1,LineSolid,CapRound,JoinRound);
-        XSetForeground(g->dpy,g->gc,(i==0||i==5||i==10)?g->text:g->faint);
+        XSetForeground(g->dpy,g->gc,(i==0||i==5||i==10)?g->engrave:g->muted);
         XDrawLine(g->dpy,g->win,g->gc,x1,y1,x2,y2);
     }
     XSetLineAttributes(g->dpy,g->gc,1,LineSolid,CapButt,JoinMiter);
@@ -173,116 +225,126 @@ static void knob(omega_gui_t *g, const knob_t *k) {
     int px=k->x+(int)(cos(a)*(r-12)), py=k->y-(int)(sin(a)*(r-12));
     int bx=k->x+(int)(cos(a)*7.0), by=k->y-(int)(sin(a)*7.0);
     XSetLineAttributes(g->dpy,g->gc,5,LineSolid,CapRound,JoinRound);
-    XSetForeground(g->dpy,g->gc,g->accent);
+    XSetForeground(g->dpy,g->gc,g->brass);
     XDrawLine(g->dpy,g->win,g->gc,bx,by,px,py);
     XSetLineAttributes(g->dpy,g->gc,1,LineSolid,CapButt,JoinMiter);
-    XSetForeground(g->dpy,g->gc,g->accent2);
-    XFillArc(g->dpy,g->win,g->gc,k->x-3,k->y-3,6,6,0,360*64);
+    XSetForeground(g->dpy,g->gc,g->chrome);
+    XFillArc(g->dpy,g->win,g->gc,k->x-4,k->y-4,8,8,0,360*64);
+    XSetForeground(g->dpy,g->gc,g->highlight);
+    XFillArc(g->dpy,g->win,g->gc,k->x-2,k->y-3,3,3,0,360*64);
 
-    centered(g,k->x,k->y-r-23,k->label,g->text,true);
+    centered_engraved(g,k->x,k->y-r-24,k->label,true);
     char b[32]; value_text(k->param,omega_get_param_value(g->owner,k->param),b,sizeof b);
-    fill_round(g,k->x-38,k->y+r+9,76,22,7,g->shell);
-    centered(g,k->x,k->y+r+25,b,g->muted,false);
+    fill_round(g,k->x-40,k->y+r+10,80,22,4,g->metal1);
+    stroke_round(g,k->x-40,k->y+r+10,80,22,4,g->metal0);
+    centered(g,k->x,k->y+r+26,b,g->engrave,true);
 }
 
 static void meter(omega_gui_t *g) {
-    const int x=315,y=116,w=350,h=118,px=x+w/2,py=y+h-12;
+    const int x=315,y=112,w=350,h=124,px=x+w/2,py=y+h-13;
     static const int marks[]={20,10,7,5,3,1,0};
     const int count=(int)(sizeof(marks)/sizeof(marks[0]));
 
-    fill_round(g,x-9,y-9,w+18,h+18,8,g->shadow);
-    fill_round(g,x-7,y-7,w+14,h+14,8,g->border);
+    fill_round(g,x-13,y-13,w+26,h+26,10,g->shadow);
+    fill_round(g,x-11,y-11,w+22,h+22,10,g->metal0);
+    fill_round(g,x-8,y-8,w+16,h+16,8,g->chrome);
+    fill_round(g,x-4,y-4,w+8,h+8,6,g->shell);
     fill_round(g,x,y,w,h,4,g->cream);
+    XSetForeground(g->dpy,g->gc,g->glass);
+    XFillRectangle(g->dpy,g->win,g->gc,x+5,y+5,(unsigned)(w-10),4);
     XSetForeground(g->dpy,g->gc,g->highlight);
-    XFillRectangle(g->dpy,g->win,g->gc,x+5,y+5,(unsigned)(w-10),3);
+    XDrawLine(g->dpy,g->win,g->gc,x+10,y+10,x+w-11,y+10);
 
-    centered(g,px,y+19,"GAIN REDUCTION",g->meter_ink,true);
-    centered(g,px,y+35,"dB",g->meter_ink,false);
+    centered(g,px,y+20,"GAIN REDUCTION",g->meter_ink,true);
+    centered(g,px,y+36,"dB",g->meter_ink,false);
 
     for (int i=0;i<count;i++) {
         double f=(double)i/(double)(count-1);
         double a=(155.0-f*130.0)*PI/180.0;
-        int x1=px+(int)(cos(a)*62.0), y1=py-(int)(sin(a)*62.0);
-        int x2=px+(int)(cos(a)*86.0), y2=py-(int)(sin(a)*86.0);
+        int x1=px+(int)(cos(a)*64.0), y1=py-(int)(sin(a)*64.0);
+        int x2=px+(int)(cos(a)*88.0), y2=py-(int)(sin(a)*88.0);
         XSetLineAttributes(g->dpy,g->gc,(i==0||i==count-1)?2:1,LineSolid,CapRound,JoinRound);
         XSetForeground(g->dpy,g->gc,g->meter_ink);
         XDrawLine(g->dpy,g->win,g->gc,x1,y1,x2,y2);
         char b[8]; snprintf(b,sizeof b,"%d",marks[i]);
-        text(g,px+(int)(cos(a)*50.0)-tw_kind(g,b,false,false)/2,py-(int)(sin(a)*50.0)+5,b,g->meter_ink,false);
+        text(g,px+(int)(cos(a)*51.0)-tw_kind(g,b,false,false)/2,py-(int)(sin(a)*51.0)+5,b,g->meter_ink,false);
     }
     XSetLineAttributes(g->dpy,g->gc,1,LineSolid,CapButt,JoinMiter);
 
     double gr=omega_get_meter_value(g->owner), drawgr=gr>20.0?20.0:gr;
     double a=(25.0+drawgr/20.0*130.0)*PI/180.0;
-    XSetLineAttributes(g->dpy,g->gc,4,LineSolid,CapRound,JoinRound);
+    XSetLineAttributes(g->dpy,g->gc,3,LineSolid,CapRound,JoinRound);
     XSetForeground(g->dpy,g->gc,g->red);
-    XDrawLine(g->dpy,g->win,g->gc,px,py,px+(int)(cos(a)*95.0),py-(int)(sin(a)*95.0));
+    XDrawLine(g->dpy,g->win,g->gc,px,py,px+(int)(cos(a)*97.0),py-(int)(sin(a)*97.0));
     XSetForeground(g->dpy,g->gc,g->meter_ink);
-    XFillArc(g->dpy,g->win,g->gc,px-7,py-7,14,14,0,360*64);
-    XSetForeground(g->dpy,g->gc,g->red);
+    XFillArc(g->dpy,g->win,g->gc,px-8,py-8,16,16,0,360*64);
+    XSetForeground(g->dpy,g->gc,g->brass);
     XFillArc(g->dpy,g->win,g->gc,px-4,py-4,8,8,0,360*64);
     XSetLineAttributes(g->dpy,g->gc,1,LineSolid,CapButt,JoinMiter);
-
-    char b[32]; if (gr>20.0) snprintf(b,sizeof b,"20.0+ dB GR"); else snprintf(b,sizeof b,"%.1f dB GR",gr);
-    fill_round(g,px-50,y+h-29,100,20,7,g->meter_ink);
-    centered(g,px,y+h-14,b,g->cream,true);
 }
 
 static void ratios(omega_gui_t *g) {
     static const char *labels[]={"4","8","12","20","ALL"};
     int selected=(int)lround(omega_get_param_value(g->owner,4u));
-    text(g,342,250,"RATIO",g->muted,true);
-    text(g,387,250,"SELECT",g->faint,false);
+    engraved(g,342,250,"RATIO",true);
+    engraved(g,387,250,"SELECT",false);
     for (int i=0;i<5;i++) {
         int x=342+i*60;
         bool active=i==selected;
-        fill_round(g,x+1,260,50,30,5,g->shadow);
-        fill_round(g,x,258,50,30,5,active?g->accent:g->surface2);
-        stroke_round(g,x,258,50,30,5,active?g->accent2:g->border);
-        centered(g,x+25,278,labels[i],active?g->bg:g->text,true);
+        fill_round(g,x+2,261,50,30,4,g->shadow);
+        fill_round(g,x,258,50,30,4,g->metal0);
+        fill_round(g,x+2,260,46,26,3,active?g->brass:g->shell);
+        XSetForeground(g->dpy,g->gc,active?g->lamp:g->metal3);
+        XDrawLine(g->dpy,g->win,g->gc,x+6,261,x+44,261);
+        centered(g,x+25,278,labels[i],active?g->engrave:g->text,true);
     }
 }
 
 static void bypass(omega_gui_t *g) {
     bool off=omega_get_param_value(g->owner,6u)>=0.5;
-    text(g,600,318,"PROCESS",g->muted,true);
+    engraved(g,600,318,"PROCESS",true);
     fill_round(g,600,326,74,38,19,g->shadow);
-    fill_round(g,600,324,74,38,19,off?g->surface2:g->green);
-    stroke_round(g,600,324,74,38,19,off?g->border:g->highlight);
-    XSetForeground(g->dpy,g->gc,off?g->red:g->cream);
-    XFillArc(g->dpy,g->win,g->gc,off?607:651,332,22,22,0,360*64);
-    centered(g,637,382,off?"BYPASS":"ACTIVE",off?g->muted:g->green,true);
+    fill_round(g,600,324,74,38,19,g->metal0);
+    fill_round(g,603,327,68,32,16,g->shell);
+    XSetForeground(g->dpy,g->gc,off?g->red:g->green);
+    XFillArc(g->dpy,g->win,g->gc,off?608:649,331,24,24,0,360*64);
+    XSetForeground(g->dpy,g->gc,g->highlight);
+    XDrawArc(g->dpy,g->win,g->gc,off?610:651,333,20,20,30*64,150*64);
+    centered_engraved(g,637,382,off?"BYPASS":"ACTIVE",true);
 }
 
 static void header(omega_gui_t *g) {
-    fill_round(g,18,17,944,57,8,g->shell);
-    stroke_round(g,18,17,944,57,8,g->border);
-    XSetForeground(g->dpy,g->gc,g->accent);
-    XFillRectangle(g->dpy,g->win,g->gc,18,17,7,57);
+    XSetForeground(g->dpy,g->gc,g->metal0);
+    XFillRectangle(g->dpy,g->win,g->gc,18,16,944,58);
+    XSetForeground(g->dpy,g->gc,g->metal4);
+    XDrawLine(g->dpy,g->win,g->gc,19,17,960,17);
+    XDrawLine(g->dpy,g->win,g->gc,19,17,19,72);
+    XSetForeground(g->dpy,g->gc,g->shadow);
+    XDrawLine(g->dpy,g->win,g->gc,19,73,960,73);
 
-    text_kind(g,43,48,"OMEGA",g->text,true,true);
-    fill_round(g,143,28,84,29,5,g->accent);
-    centered(g,185,49,"FET-76",g->bg,true);
-    text(g,247,47,"FAST FET DYNAMICS",g->muted,true);
+    fill_round(g,32,26,101,38,4,g->shell);
+    text_kind(g,43,52,"OMEGA",g->metal4,true,true);
+    fill_round(g,145,28,91,34,4,g->brass);
+    centered(g,190,51,"FET-76",g->engrave,true);
+    engraved(g,255,49,"FAST FET DYNAMICS",true);
 
-    fill_round(g,722,28,218,29,14,g->surface2);
+    fill_round(g,721,28,220,32,4,g->shell);
     XSetForeground(g->dpy,g->gc,g->green);
-    XFillArc(g->dpy,g->win,g->gc,737,37,10,10,0,360*64);
-    text(g,757,48,"NATIVE AOT / CLAP",g->text,true);
-    text(g,888,48,"LINUX",g->muted,false);
+    XFillArc(g->dpy,g->win,g->gc,735,38,10,10,0,360*64);
+    text(g,755,49,"NATIVE AOT / CLAP",g->metal4,true);
+    text(g,890,49,"LINUX",g->metal3,false);
 }
 
 static void footer_mark(omega_gui_t *g) {
-    centered(g,490,414,"OMEGA NATIVE PLUGINS  /  FET CHARACTER  /  PARALLEL MIX",g->faint,false);
+    centered_engraved(g,490,414,"OMEGA NATIVE PLUGINS  /  FET DYNAMICS  /  REV.2 METAL  /  PARALLEL MIX",false);
 }
 
 static void paint(omega_gui_t *g) {
-    XSetForeground(g->dpy,g->gc,g->bg);
-    XFillRectangle(g->dpy,g->win,g->gc,0,0,GUI_W,GUI_H);
-    XSetForeground(g->dpy,g->gc,g->accent);
-    XFillRectangle(g->dpy,g->win,g->gc,0,0,GUI_W,4);
-    XSetForeground(g->dpy,g->gc,g->shadow);
-    XFillRectangle(g->dpy,g->win,g->gc,0,4,GUI_W,4);
+    brushed_face(g);
+    XSetForeground(g->dpy,g->gc,g->metal0);
+    XFillRectangle(g->dpy,g->win,g->gc,0,0,GUI_W,5);
+    XSetForeground(g->dpy,g->gc,g->metal4);
+    XDrawLine(g->dpy,g->win,g->gc,0,5,(int)GUI_W,5);
 
     header(g);
     section(g,24,84,248,312,"DRIVE / LEVEL");
@@ -394,13 +456,17 @@ static bool create_gui(const clap_plugin_t *plugin,const char *api,bool floating
     g->title=font(g->dpy,"-adobe-helvetica-bold-r-normal--18-180-75-75-p-103-iso8859-1");
 
     unsigned long black=BlackPixel(g->dpy,g->screen),white=WhitePixel(g->dpy,g->screen);
-    g->bg=color(g,"#0b0d0f",black); g->shell=color(g,"#15191d",black);
-    g->surface=color(g,"#1c2126",black); g->surface2=color(g,"#2a3036",black);
-    g->text=color(g,"#f2eee6",white); g->muted=color(g,"#a7adb2",white); g->faint=color(g,"#697078",white);
-    g->accent=color(g,"#d8963e",white); g->accent2=color(g,"#f3bd6a",white);
-    g->cream=color(g,"#ded5b4",white); g->meter_ink=color(g,"#282921",black);
-    g->red=color(g,"#c95a4c",white); g->green=color(g,"#7fa16d",white);
-    g->border=color(g,"#414850",white); g->shadow=color(g,"#050607",black); g->highlight=color(g,"#68717a",white);
+    g->bg=color(g,"#9b9b96",white); g->shell=color(g,"#161719",black);
+    g->surface=color(g,"#2b2c2f",black); g->surface2=color(g,"#3b3d40",black);
+    g->text=color(g,"#f2f0e9",white); g->muted=color(g,"#5f6060",black); g->faint=color(g,"#777874",black);
+    g->accent=color(g,"#c28a3a",white); g->accent2=color(g,"#ebc06e",white);
+    g->cream=color(g,"#e8dfbd",white); g->meter_ink=color(g,"#28271f",black);
+    g->red=color(g,"#a83d2f",white); g->green=color(g,"#5b7e4c",white);
+    g->border=color(g,"#686966",black); g->shadow=color(g,"#101112",black); g->highlight=color(g,"#f4f4ef",white);
+    g->metal0=color(g,"#737674",black); g->metal1=color(g,"#9da09e",white);
+    g->metal2=color(g,"#b3b6b4",white); g->metal3=color(g,"#c4c7c5",white); g->metal4=color(g,"#d9dcda",white);
+    g->chrome=color(g,"#bfc1bf",white); g->engrave=color(g,"#242523",black); g->brass=color(g,"#b8893e",white);
+    g->glass=color(g,"#f7f0d7",white); g->lamp=color(g,"#ffd27a",white);
     p->gui=g; XFlush(g->dpy); return true;
 }
 
