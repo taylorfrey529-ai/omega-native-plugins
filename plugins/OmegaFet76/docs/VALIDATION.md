@@ -19,14 +19,14 @@ Published Native AOT sidecar:
 - size: 932,984 bytes
 - SHA-256: `3134850a9cd07835abd66c777374d849f7658fe5851eb2e4bc898a4865a2a694`
 - GNU Build ID: `a2add63eba70bbacd4b8a07770e5f78433790189`
-- highest observed GLIBC symbol reference: `GLIBC_2.34`
+- DSP generation unchanged by GUI Revision 2
 
-CLAP wrapper after the aesthetic GUI revision:
+CLAP wrapper for GUI Revision 2 AAA Metal:
 
 - `OmegaFet76.clap`
-- size: 45,232 bytes
-- SHA-256: `d126845ffa7a6c75739bcf93223fab503f7399af1ea6a0bba5e24a41616097d0`
-- GNU Build ID: `e3ddc3bfb595922803f5951c95b7410af0d1a29f`
+- size: 45,312 bytes
+- SHA-256: `29b114d76787df86ec72f2233c90c07c81af8638c13fd4d877392ed140532513`
+- GNU Build ID: `947f94ae699a531499624d6fca9fa160a334d324`
 - exported data symbol: `clap_entry`
 
 Probe:
@@ -35,11 +35,23 @@ Probe:
 - size: 21,720 bytes
 - SHA-256: `4f14998886602d3859a878de2fab2b6f880234c48e3b1c383942560868303b65`
 
+## GUI Revision 2 AAA Metal
+
+Revision 2 preserves the 980x430 X11/XEmbed host contract, parameter IDs, click geometry, state format, and DSP behavior. The visual system is rebuilt around an analog rack-unit language:
+
+- satin brushed-aluminum faceplate;
+- layered machined/chrome bezels;
+- black rotary hardware with radial knurl marks;
+- brass/gold position pointers and selected ratio button;
+- engraved dark legends with raised highlight edges;
+- warm ivory gain-reduction meter with mechanical needle treatment;
+- metal screws, recessed section boundaries, and rack-panel shading.
+
+The design is original and does not copy third-party logos or exact commercial trade dress.
+
 ## Functional probe
 
-The native probe passes both normally and in a sanitized environment with only `DISPLAY`, `HOME`, `PATH`, and `LANG` supplied. No `DOTNET_ROOT` or SDK path is required by the runtime artifacts.
-
-Verified behavior:
+The native probe passes normally and from the sealed runtime package. Verified behavior:
 
 - CLAP factory exposes one `Omega FET-76` plug-in.
 - Stereo input and output ports are present.
@@ -48,7 +60,6 @@ Verified behavior:
 - A sample-accurate parameter event at frame 128 leaves frames 0-127 identical to the baseline and changes frames 128-255.
 - CLAP state saves and restores the automated Input value.
 - X11 GUI creates at 980x430 and embeds as a child window.
-- The redesigned control surface preserves the same interaction geometry and parameter identities.
 - A synthetic click on the 20:1 ratio button changes the real Ratio parameter to index 3.
 - The same GUI edit emits host-facing CLAP gesture/value events and requests a parameter flush.
 
@@ -64,35 +75,21 @@ gui_ratio_before=0 after=3 host_events=3 flush_requests=3
 probe=PASS
 ```
 
+The runtime package was also installed into a disposable HOME. The installed `~/.clap/OmegaFet76/OmegaFet76.clap` copy passed the same native probe, then the package uninstall removed the installed directory cleanly.
+
 ## REAPER host validation
 
-The exact artifacts above were copied into a fresh isolated `~/.clap/OmegaFet76` directory and REAPER 7.79 was launched with that directory in `CLAP_PATH`.
-
-A fresh REAPER profile was used so the evaluation dialog followed its normal countdown. After the countdown enabled the `Still Evaluating` button, the dialog was dismissed before final visual inspection.
-
-REAPER cache entry:
-
-```text
-dev.taylorfrey.omega-native.fet76=0|Omega FET-76 (Omega Native Plugins)
-```
-
-REAPER category:
-
-```text
-Dynamics|Mixing
-```
+The exact Revision 2 artifacts above were copied into an isolated `~/.clap/OmegaFet76` directory and REAPER 7.79 was launched with that directory in `CLAP_PATH`.
 
 A ReaScript instantiated the effect successfully as FX index 0. The X11 window tree showed the REAPER FX host and embedded plug-in child:
 
 ```text
-"CLAP: Omega FET-76 (Omega Native Plugins) - Track 1"
+"CLAP: Omega FET-76 (Omega Native Plugins) - Track 1" 980x458
   "Omega FET-76" 980x430
 ```
 
-The redesigned GUI was visually inspected embedded in REAPER. It retains the fixed 980x430 surface while adding a three-section dark chassis, stronger typographic hierarchy, recessed gain-reduction meter, beveled rotary controls, clearer ratio selection, and a dedicated process switch.
-
-The validation container had no configured audio hardware, so REAPER reported its audio device closed. REAPER discovery, instantiation, and GUI embedding are verified; physical audio-device I/O through REAPER is not claimed here. The DSP audio path itself is exercised by the native probe.
+The validation container has no configured audio hardware, so REAPER also presents its normal device-open warning. REAPER discovery, instantiation, and GUI embedding are verified; physical audio-device I/O through REAPER is not claimed here. The DSP audio path itself is exercised by the native probe.
 
 ## Release boundary
 
-This record proves configuration, Native AOT publication, ELF inspection, sanitized native execution, CLAP audio/automation/state behavior, GUI interaction, and REAPER discovery/instantiation/embedding for `linux-x64`. It does not claim signing, provenance, cross-root reproducibility, or public release approval.
+This record proves configuration, Native AOT publication, ELF inspection, native execution, CLAP audio/automation/state behavior, GUI interaction, package install/uninstall, and REAPER discovery/instantiation/embedding for `linux-x64`. It does not claim signing, provenance, cross-root reproducibility, or public release approval.
