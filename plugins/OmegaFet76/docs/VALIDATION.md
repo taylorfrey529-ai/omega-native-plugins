@@ -21,12 +21,12 @@ Published Native AOT sidecar:
 - GNU Build ID: `a2add63eba70bbacd4b8a07770e5f78433790189`
 - highest observed GLIBC symbol reference: `GLIBC_2.34`
 
-CLAP wrapper:
+CLAP wrapper after the aesthetic GUI revision:
 
 - `OmegaFet76.clap`
-- size: 40,976 bytes
-- SHA-256: `90ad40808d947b83e57b841e08f275f9e8f4dda2d8160bc8e867a3f616ac71f1`
-- GNU Build ID: `435c5f836d3b3b5b53602ba4c9662b64486b6380`
+- size: 45,232 bytes
+- SHA-256: `d126845ffa7a6c75739bcf93223fab503f7399af1ea6a0bba5e24a41616097d0`
+- GNU Build ID: `e3ddc3bfb595922803f5951c95b7410af0d1a29f`
 - exported data symbol: `clap_entry`
 
 Probe:
@@ -37,7 +37,7 @@ Probe:
 
 ## Functional probe
 
-The native probe passes both normally and in a sanitized environment without `DOTNET_ROOT` or an SDK path.
+The native probe passes both normally and in a sanitized environment with only `DISPLAY`, `HOME`, `PATH`, and `LANG` supplied. No `DOTNET_ROOT` or SDK path is required by the runtime artifacts.
 
 Verified behavior:
 
@@ -48,6 +48,7 @@ Verified behavior:
 - A sample-accurate parameter event at frame 128 leaves frames 0-127 identical to the baseline and changes frames 128-255.
 - CLAP state saves and restores the automated Input value.
 - X11 GUI creates at 980x430 and embeds as a child window.
+- The redesigned control surface preserves the same interaction geometry and parameter identities.
 - A synthetic click on the 20:1 ratio button changes the real Ratio parameter to index 3.
 - The same GUI edit emits host-facing CLAP gesture/value events and requests a parameter flush.
 
@@ -65,7 +66,9 @@ probe=PASS
 
 ## REAPER host validation
 
-The exact artifacts above were copied into an isolated `~/.clap/OmegaFet76` directory and REAPER 7.79 was launched with that directory in `CLAP_PATH`.
+The exact artifacts above were copied into a fresh isolated `~/.clap/OmegaFet76` directory and REAPER 7.79 was launched with that directory in `CLAP_PATH`.
+
+A fresh REAPER profile was used so the evaluation dialog followed its normal countdown. After the countdown enabled the `Still Evaluating` button, the dialog was dismissed before final visual inspection.
 
 REAPER cache entry:
 
@@ -82,9 +85,11 @@ Dynamics|Mixing
 A ReaScript instantiated the effect successfully as FX index 0. The X11 window tree showed the REAPER FX host and embedded plug-in child:
 
 ```text
-"CLAP: Omega FET-76 (Omega Native Plugins) - Track 1" 980x458
+"CLAP: Omega FET-76 (Omega Native Plugins) - Track 1"
   "Omega FET-76" 980x430
 ```
+
+The redesigned GUI was visually inspected embedded in REAPER. It retains the fixed 980x430 surface while adding a three-section dark chassis, stronger typographic hierarchy, recessed gain-reduction meter, beveled rotary controls, clearer ratio selection, and a dedicated process switch.
 
 The validation container had no configured audio hardware, so REAPER reported its audio device closed. REAPER discovery, instantiation, and GUI embedding are verified; physical audio-device I/O through REAPER is not claimed here. The DSP audio path itself is exercised by the native probe.
 
