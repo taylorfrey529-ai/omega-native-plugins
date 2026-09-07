@@ -267,7 +267,11 @@ static bool state_load(const clap_plugin_t *plugin, const clap_istream_t *stream
     solaris_plugin_t *p = self(plugin);
     uint32_t header[3] = {0};
     if (!p || !read_all(stream, header, sizeof(header)) || header[0] != 0x51454c53u || header[1] != 1u || header[2] != SOLARIS_PARAM_COUNT) return false;
-    for (uint32_t i = 0; i < SOLARIS_PARAM_COUNT; ++i) { double value = 0.0; if (!read_all(stream, &value, sizeof(value))) return false; apply_parameter(p, i, value); }
+    /* Stage the entire preset before changing either host-visible values or DSP.
+       A failed/truncated stream must leave the current preset untouched. */
+    double values[SOLARIS_PARAM_COUNT];
+    if (!read_all(stream, values, sizeof(values))) return false;
+    for (uint32_t i = 0; i < SOLARIS_PARAM_COUNT; ++i) apply_parameter(p, i, values[i]);
     if (p->host_params && p->host_params->rescan) p->host_params->rescan(p->host, CLAP_PARAM_RESCAN_VALUES);
     return true;
 }
