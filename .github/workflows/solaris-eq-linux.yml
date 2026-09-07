@@ -1,0 +1,114 @@
+name: SOLARIS EQ Linux Native AOT
+
+on:
+  push:
+    branches: [main, 'ci/solaris-eq-*']
+    paths: ['plugins/SolarisEq/**', '.github/workflows/solaris-eq-linux.yml', 'AGENTS.md']
+  pull_request:
+    paths: ['plugins/SolarisEq/**', '.github/workflows/solaris-eq-linux.yml', 'AGENTS.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: solaris-eq-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native-validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+      PROJECT: plugins/SolarisEq/dsp/Omega.SolarisEq.Dsp/Omega.SolarisEq.Dsp.csproj
+      OUT: artifacts/solaris-eq/linux-x64
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: '10.0.302'
+      - name: Configure exact SDK and native prerequisites
+        run: |
+          set -euo pipefail
+          mkdir -p "$OUT" artifacts/evidence
+          dotnet new globaljson --sdk-version 10.0.302 --roll-forward disable
+          test "$(dotnet --version)" = 10.0.302
+          sudo apt-get update
+          sudo apt-get install --yes clang zlib1g-dev binutils
+          { git rev-parse HEAD; dotnet --info; clang --version; uname -a; } > artifacts/evidence/toolchain.txt
+          cp /etc/os-release artifacts/evidence/os-release.txt
+      - name: Restore exact runtime and AOT compiler
+        run: |
+          set -euo pipefail
+          dotnet restore "$PROJECT" -r linux-x64 --source https://api.nuget.org/v3/index.json \
+            -p:RuntimeFrameworkVersion=10.0.10 -p:IlcPackageVersion=10.0.10 \
+            -p:NuGetAudit=true -v normal 2>&1 | tee artifacts/evidence/restore.log
+      - name: Managed compilation and analyzers
+        run: |
+          set -euo pipefail
+          dotnet build "$PROJECT" -c Release -r linux-x64 --no-restore \
+            -p:RuntimeFrameworkVersion=10.0.10 -p:IlcPackageVersion=10.0.10 \
+            -v normal 2>&1 | tee artifacts/evidence/build.log
+      - name: Publish Native AOT shared library
+        run: |
+          set -euo pipefail
+          dotnet publish "$PROJECT" -c Release -r linux-x64 --no-restore -o "$OUT" \
+            -p:RuntimeFrameworkVersion=10.0.10 -p:IlcPackageVersion=10.0.10 \
+            -p:IlcTreatWarningsAsErrors=true -v normal 2>&1 | tee artifacts/evidence/publish.log
+          test -s "$OUT/libOmegaSolarisEqDsp.so"
+      - name: Compile CLAP adapter and native probe
+        run: |
+          set -euo pipefail
+          native=plugins/SolarisEq/clap/native
+          clang -std=c11 -O3 -Wall -Wextra -Wpedantic -Werror -fPIC -fvisibility=hidden -shared \
+            -I"$native" "$native/solaris_eq_clap.c" -L"$OUT" -lOmegaSolarisEqDsp \
+            -Wl,-rpath,'$ORIGIN' -Wl,-z,origin -Wl,-z,relro -Wl,-z,now -Wl,--build-id=sha1 \
+            -pthread -ldl -lm -o "$OUT/SolarisEq.clap"
+          clang -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror -I"$native" \
+            plugins/SolarisEq/clap/tests/clap_probe.c -ldl -lm -o "$OUT/solaris-eq-probe"
+      - name: Inspect ELF architecture and exports
+        run: |
+          set -euo pipefail
+          for binary in "$OUT/SolarisEq.clap" "$OUT/libOmegaSolarisEqDsp.so" "$OUT/solaris-eq-probe"; do
+            file "$binary" | tee -a artifacts/evidence/elf.txt
+            readelf -h "$binary" | tee -a artifacts/evidence/elf.txt
+            readelf -h "$binary" | grep -q 'Advanced Micro Devices X86-64'
+            readelf -n "$binary" >> artifacts/evidence/elf.txt
+            ldd "$binary" | tee -a artifacts/evidence/dependencies.txt
+          done
+          ! grep -q 'not found' artifacts/evidence/dependencies.txt
+          nm -D --defined-only "$OUT/SolarisEq.clap" | tee artifacts/evidence/clap-exports.txt
+          grep -q ' clap_entry$' artifacts/evidence/clap-exports.txt
+          nm -D --defined-only "$OUT/libOmegaSolarisEqDsp.so" | tee artifacts/evidence/dsp-exports.txt
+          for symbol in abi_version create destroy activate reset set_parameter process; do
+            grep -q " omega_solaris_eq_${symbol}$" artifacts/evidence/dsp-exports.txt
+          done
+      - name: Execute native CLAP smoke probe
+        run: |
+          set -euo pipefail
+          env -u DOTNET_ROOT -u LD_LIBRARY_PATH timeout 30s \
+            "$OUT/solaris-eq-probe" "$OUT/SolarisEq.clap" 2>&1 | tee artifacts/evidence/probe.log
+      - name: Seal validation checksums
+        run: |
+          set -euo pipefail
+          cd "$OUT"
+          sha256sum SolarisEq.clap libOmegaSolarisEqDsp.so solaris-eq-probe > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - name: Preserve logs and validation candidate
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: SolarisEq-v0.5.0-linux-x64-validation-${{ github.sha }}-${{ github.run_attempt }}
+          path: artifacts/
+          retention-days: 14
+          if-no-files-found: warn
+
+# This is validation, not a release. The native probe does not certify REAPER,
+# GUI embedding, real-time safety, frequency response, or clean-machine deployment.
