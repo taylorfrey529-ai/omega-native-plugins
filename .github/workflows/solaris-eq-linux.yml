@@ -88,7 +88,7 @@ jobs:
           grep -q ' clap_entry$' artifacts/evidence/clap-exports.txt
           nm -D --defined-only "$OUT/libOmegaSolarisEqDsp.so" | tee artifacts/evidence/dsp-exports.txt
           for symbol in abi_version create destroy activate reset set_parameter process; do
-            grep -q " omega_solaris_eq_${symbol}$" artifacts/evidence/dsp-exports.txt
+            grep -Eq " omega_solaris_eq_${symbol}(@@?[^[:space:]]+)?$" artifacts/evidence/dsp-exports.txt
           done
       - name: Execute native CLAP smoke probe
         run: |
